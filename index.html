@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Cadastro de Produtos - Scanner Integrado</title>
+    
+    <link rel="icon" type="image/png" href="./img/logo.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+
+        /* Linha laser de orientação com animação */
+        @keyframes laser-pulsate {
+            0% { transform: translateY(-5px); opacity: 0.4; }
+            50% { transform: translateY(5px); opacity: 0.9; }
+            100% { transform: translateY(-5px); opacity: 0.4; }
+        }
+        .laser-line {
+            animation: laser-pulsate 2s infinite ease-in-out;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen">
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        
+        <aside class="w-full md:w-80 bg-slate-800 p-6 border-r border-slate-700 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="bg-blue-600 p-2.5 rounded-lg text-white">
+                        <i class="fa-solid fa-boxes-stacked text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-wide">StockMaster</h1>
+                        <p class="text-xs text-slate-400">Gerenciador de Estoque</p>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">Resumo Geral</h2>
+                    
+                    <div class="bg-slate-700/50 p-4 rounded-xl border border-slate-600">
+                        <p class="text-xs text-slate-400">Total de Produtos</p>
+                        <p id="metric-total-products" class="text-3xl font-black text-blue-400 mt-1">0</p>
+                    </div>
+
+                    <div class="bg-slate-700/50 p-4 rounded-xl border border-slate-600">
+                        <p class="text-xs text-slate-400">Quantidade em Estoque</p>
+                        <p id="metric-total-items" class="text-3xl font-black text-emerald-400 mt-1">0</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <button onclick="openGeneralReport()" class="w-full bg-slate-700 hover:bg-slate-600 text-slate-200 py-2.5 px-4 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 border border-slate-600">
+                            <i class="fa-solid fa-chart-pie"></i> Relatório Geral
+                        </button>
+                        
+                        <button onclick="openScannerModal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-4 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20">
+                            <i class="fa-solid fa-camera"></i> Escanear com Webcam
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-xs text-slate-500 mt-8 pt-4 border-t border-slate-700">
+                &copy; 2026 StockMaster SPA.
+            </div>
+        </aside>
+
+        <main class="flex-1 p-6 md:p-10 space-y-8 overflow-x-hidden">
+            
+            <section class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 id="form-title" class="text-lg font-bold text-slate-200 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-plus text-blue-500"></i> Cadastrar / Editar Produto
+                    </h2>
+                    <span id="edit-indicator" class="hidden bg-amber-500/10 text-amber-500 text-xs font-semibold px-2.5 py-1 rounded-full border border-amber-500/20">
+                        Modo Edição
+                    </span>
+                </div>
+
+                <form id="product-form" onsubmit="handleFormSubmit(event)" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Código de Barras (ID do Produto) *</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="prod-barcode" required class="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none rounded-lg py-2.5 px-3 text-slate-200 text-sm transition font-mono" placeholder="EAN-13 / ID único">
+                            <button type="button" onclick="generateBarcode()" title="Gerar Código Aleatório" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 rounded-lg transition flex items-center justify-center border border-slate-600">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                            </button>
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-1">Este código servirá como identificador único do produto.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Produto *</label>
+                        <input type="text" id="prod-name" required class="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none rounded-lg py-2.5 px-3 text-slate-200 text-sm transition" placeholder="Nome do produto">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Fabricante *</label>
+                        <input type="text" id="prod-brand" required class="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none rounded-lg py-2.5 px-3 text-slate-200 text-sm transition" placeholder="Marca ou Fabricante">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Categoria</label>
+                        <select id="prod-category" class="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none rounded-lg py-2.5 px-3 text-slate-200 text-sm transition">
+                            <option value="Eletrônicos">Eletrônicos</option>
+                            <option value="Alimentos">Alimentos</option>
+                            <option value="Vestuário">Vestuário</option>
+                            <option value="Limpeza">Limpeza</option>
+                            <option value="Outros">Outros</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Quantidade *</label>
+                        <input type="number" id="prod-qty" min="0" required class="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none rounded-lg py-2.5 px-3 text-slate-200 text-sm transition" placeholder="0">
+                    </div>
+
+                    <div class="hidden md:flex items-end justify-start pb-2">
+                        <span class="text-xs text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i> Campos com * são obrigatórios.</span>
+                    </div>
+
+                    <div class="md:col-span-3 flex justify-end gap-3 pt-4 border-t border-slate-700">
+                        <button type="button" onclick="resetForm()" class="px-5 py-2.5 text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="submit-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-lg text-sm font-medium transition shadow-lg shadow-blue-600/20 flex items-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> Salvar Produto
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="bg-slate-800 rounded-2xl border border-slate-700 shadow-xl overflow-hidden">
+                <div class="p-6 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-200 flex items-center gap-2">
+                            <i class="fa-solid fa-list text-blue-500"></i> Itens Cadastrados no Estoque
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">Clique em qualquer linha para abrir a Ficha Técnica do Produto</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text" id="table-search" oninput="searchProducts()" class="w-full bg-slate-900 border border-slate-700 rounded-lg py-2 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-blue-500 transition" placeholder="Pesquisar por código, nome...">
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-900/50 text-slate-400 text-xs font-semibold uppercase tracking-wider border-b border-slate-700">
+                                <th class="p-4">Código de Barras (ID)</th>
+                                <th class="p-4">Produto</th>
+                                <th class="p-4">Fabricante</th>
+                                <th class="p-4">Categoria</th>
+                                <th class="p-4 text-center">Quantidade</th>
+                                <th class="p-4 text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="product-table-body" class="divide-y divide-slate-700/50 text-sm">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="no-products-msg" class="p-8 text-center text-slate-500 hidden">
+                    Nenhum produto cadastrado até o momento.
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="product-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-2xl border border-slate-700 w-full max-w-md p-6 shadow-2xl transform scale-95 transition-transform duration-300">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-100">Ficha Técnica</h3>
+                    <p class="text-xs text-slate-400 mt-1">Especificações detalhadas do produto</p>
+                </div>
+                <button onclick="closeModal('product-modal')" class="text-slate-400 hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-slate-900 p-3 rounded-lg">
+                    <span class="text-[10px] uppercase font-bold text-slate-500">Código de Barras (ID do Produto)</span>
+                    <p id="modal-id" class="text-slate-200 font-mono tracking-widest text-base mt-1 font-semibold"></p>
+                </div>
+
+                <div class="bg-slate-900 p-4 rounded-lg">
+                    <span class="text-[10px] uppercase font-bold text-slate-500">Nome do Item</span>
+                    <p id="modal-name" class="text-slate-100 font-semibold text-lg mt-1"></p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-900 p-3 rounded-lg">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Fabricante / Marca</span>
+                        <p id="modal-brand" class="text-slate-300 mt-1"></p>
+                    </div>
+                    <div class="bg-slate-900 p-3 rounded-lg">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Categoria</span>
+                        <p id="modal-category" class="text-slate-300 mt-1"></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-900 p-3 rounded-lg">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Qtd. em Estoque</span>
+                        <p id="modal-qty" class="text-slate-100 font-bold mt-1 text-lg"></p>
+                    </div>
+                    <div class="bg-slate-900 p-3 rounded-lg">
+                        <span class="text-[10px] uppercase font-bold text-slate-500">Status do Estoque</span>
+                        <span id="modal-status" class="inline-block mt-2 px-2 py-0.5 rounded text-xs font-medium"></span>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="closeModal('product-modal')" class="w-full mt-6 bg-slate-700 hover:bg-slate-600 text-slate-200 py-2.5 rounded-lg font-medium transition text-sm">
+                Fechar Ficha
+            </button>
+        </div>
+    </div>
+
+    <div id="scanner-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-2xl border border-slate-700 w-full max-w-md p-6 shadow-2xl transform scale-95 transition-transform duration-300">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-100">Leitor de Webcam</h3>
+                    <p class="text-xs text-slate-400 mt-1">Aponte o código de barras para a câmera</p>
+                </div>
+                <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-slate-950 rounded-xl overflow-hidden relative border border-slate-700 flex items-center justify-center" style="height: 250px;">
+                    <div id="interactive-reader" class="w-full h-full"></div>
+                    
+                    <div id="laser" class="laser-line absolute w-3/4 h-[3px] bg-red-500 shadow-[0_0_8px_#ef4444] rounded pointer-events-none"></div>
+                </div>
+                <div id="scanner-status" class="text-center text-xs text-slate-400">
+                    Aguardando permissão da câmera...
+                </div>
+            </div>
+
+            <button onclick="closeScannerModal()" class="w-full mt-6 bg-slate-700 hover:bg-slate-600 text-slate-200 py-2.5 rounded-lg font-medium transition text-sm">
+                Cancelar Leitura
+            </button>
+        </div>
+    </div>
+
+    <div id="general-report-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-2xl border border-slate-700 w-full max-w-lg p-6 shadow-2xl transform scale-95 transition-transform duration-300">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-100">Relatório Geral de Estoque</h3>
+                    <p class="text-xs text-slate-400 mt-1">Estatísticas e proporção por categoria</p>
+                </div>
+                <button onclick="closeModal('general-report-modal')" class="text-slate-400 hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-slate-900 p-4 rounded-xl flex flex-col items-center justify-center" style="height: 250px;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+                <div class="text-center text-xs text-slate-400 italic">
+                    Exibindo a distribuição baseada na quantidade física em estoque.
+                </div>
+            </div>
+
+            <button onclick="closeModal('general-report-modal')" class="w-full mt-6 bg-slate-700 hover:bg-slate-600 text-slate-200 py-2.5 rounded-lg font-medium transition text-sm">
+                Fechar Relatório
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let products = JSON.parse(localStorage.getItem('products')) || [];
+        let editingProductId = null;
+        let myChart = null; 
+        let html5QrCode = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderProducts();
+            updateMetrics();
+        });
+
+        // Função de renderização para exibição na tela
+        function renderProducts(filterText = '') {
+            const tableBody = document.getElementById('product-table-body');
+            const noProductsMsg = document.getElementById('no-products-msg');
+            tableBody.innerHTML = '';
+
+            const searchLower = String(filterText).toLowerCase();
+
+            const filteredProducts = products.filter(p => {
+                const prodId = String(p.id || p.barcode || '').toLowerCase();
+                const prodName = String(p.name || '').toLowerCase();
+                const prodBrand = String(p.brand || '').toLowerCase();
+                const prodCategory = String(p.category || '').toLowerCase();
+
+                return prodId.includes(searchLower) || 
+                       prodName.includes(searchLower) || 
+                       prodBrand.includes(searchLower) ||
+                       prodCategory.includes(searchLower);
+            });
+
+            if (filteredProducts.length === 0) {
+                noProductsMsg.classList.remove('hidden');
+                return;
+            } else {
+                noProductsMsg.classList.add('hidden');
+            }
+
+            filteredProducts.forEach(product => {
+                const safeId = String(product.id || product.barcode || 'S/C');
+                const safeName = String(product.name || 'Sem Nome');
+                const safeBrand = String(product.brand || 'Sem Marca');
+                const safeCategory = String(product.category || 'Outros');
+                const safeQty = parseInt(product.qty) || 0;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-700/30 cursor-pointer transition';
+                tr.onclick = (e) => {
+                    if (!e.target.closest('.action-btn')) {
+                        viewProductDetails(safeId);
+                    }
+                };
+
+                tr.innerHTML = `
+                    <td class="p-4 font-mono text-blue-400 font-semibold">${safeId}</td>
+                    <td class="p-4 font-semibold text-slate-100">${safeName}</td>
+                    <td class="p-4 text-slate-300">${safeBrand}</td>
+                    <td class="p-4">
+                        <span class="px-2 py-1 rounded text-xs font-semibold bg-slate-700 text-slate-300 border border-slate-600">${safeCategory}</span>
+                    </td>
+                    <td class="p-4 text-center font-bold text-slate-200">${safeQty}</td>
+                    <td class="p-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <button onclick="editProduct('${safeId}')" class="action-btn text-amber-500 hover:bg-amber-500/10 p-2 rounded-lg transition" title="Editar">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteProduct('${safeId}')" class="action-btn text-rose-500 hover:bg-rose-500/10 p-2 rounded-lg transition" title="Excluir">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function generateBarcode() {
+            let barcode = '';
+            for (let i = 0; i < 13; i++) {
+                barcode += Math.floor(Math.random() * 10);
+            }
+            document.getElementById('prod-barcode').value = barcode;
+        }
+
+        function searchProducts() {
+            const query = document.getElementById('table-search').value;
+            renderProducts(query);
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const barcode = document.getElementById('prod-barcode').value.trim();
+            const name = document.getElementById('prod-name').value.trim();
+            const brand = document.getElementById('prod-brand').value.trim();
+            const category = document.getElementById('prod-category').value;
+            const qty = parseInt(document.getElementById('prod-qty').value);
+
+            if (!barcode || !name || !brand || isNaN(qty) || qty < 0) {
+                alert('Preencha os campos obrigatórios.');
+                return;
+            }
+
+            if (editingProductId !== null) {
+                const index = products.findIndex(p => String(p.id) === String(editingProductId));
+                if (index !== -1) {
+                    if (barcode !== editingProductId && products.some(p => String(p.id) === String(barcode))) {
+                        alert('Este novo código de barras já está cadastrado em outro produto!');
+                        return;
+                    }
+                    products[index] = { id: barcode, name, brand, category, qty };
+                }
+                editingProductId = null;
+                document.getElementById('prod-barcode').disabled = false;
+                document.getElementById('edit-indicator').classList.add('hidden');
+                document.getElementById('submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Salvar Produto`;
+            } else {
+                if (products.some(p => String(p.id) === String(barcode))) {
+                    alert('Este código de barras (ID) já está cadastrado!');
+                    return;
+                }
+                products.push({ id: barcode, name, brand, category, qty });
+            }
+
+            saveToStorage();
+            renderProducts();
+            updateMetrics();
+            resetForm();
+        }
+
+        function editProduct(id) {
+            const product = products.find(p => String(p.id) === String(id));
+            if (!product) return;
+
+            editingProductId = String(product.id);
+            document.getElementById('prod-barcode').value = product.id;
+            document.getElementById('prod-barcode').disabled = true; 
+            
+            document.getElementById('prod-name').value = product.name;
+            document.getElementById('prod-brand').value = product.brand;
+            document.getElementById('prod-category').value = product.category;
+            document.getElementById('prod-qty').value = product.qty;
+
+            document.getElementById('edit-indicator').classList.remove('hidden');
+            document.getElementById('submit-btn').innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Atualizar Produto`;
+            document.getElementById('prod-name').focus();
+        }
+
+        function deleteProduct(id) {
+            const product = products.find(p => String(p.id) === String(id));
+            if (!product) return;
+
+            if (confirm(`Excluir permanentemente o produto "${product.name}" (ID: ${product.id})?`)) {
+                products = products.filter(p => String(p.id) !== String(id));
+                if (editingProductId === id) {
+                    resetForm();
+                }
+                saveToStorage();
+                renderProducts();
+                updateMetrics();
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('product-form').reset();
+            document.getElementById('prod-barcode').disabled = false;
+            editingProductId = null;
+            document.getElementById('edit-indicator').classList.add('hidden');
+            document.getElementById('submit-btn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Salvar Produto`;
+        }
+
+        // Função para atualizar as métricas gerais
+        function updateMetrics() {
+            const totalProducts = products.length;
+            const totalItems = products.reduce((acc, curr) => acc + (parseInt(curr.qty) || 0), 0);
+
+            document.getElementById('metric-total-products').textContent = totalProducts;
+            document.getElementById('metric-total-items').textContent = totalItems;
+        }
+
+        function viewProductDetails(id) {
+            const product = products.find(p => String(p.id) === String(id));
+            if (!product) return;
+
+            document.getElementById('modal-id').textContent = product.id;
+            document.getElementById('modal-name').textContent = product.name;
+            document.getElementById('modal-brand').textContent = product.brand;
+            document.getElementById('modal-category').textContent = product.category;
+            document.getElementById('modal-qty').textContent = product.qty;
+
+            const statusLabel = document.getElementById('modal-status');
+            const safeQty = parseInt(product.qty) || 0;
+            if (safeQty === 0) {
+                statusLabel.textContent = 'Sem Estoque';
+                statusLabel.className = 'inline-block mt-2 px-2.5 py-0.5 rounded text-xs font-medium bg-red-500/10 text-red-500 border border-red-500/20';
+            } else if (safeQty <= 5) {
+                statusLabel.textContent = 'Estoque Crítico';
+                statusLabel.className = 'inline-block mt-2 px-2.5 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20';
+            } else {
+                statusLabel.textContent = 'Disponível';
+                statusLabel.className = 'inline-block mt-2 px-2.5 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20';
+            }
+
+            openModal('product-modal');
+        }
+
+        function openGeneralReport() {
+            openModal('general-report-modal');
+
+            const categories = ['Eletrônicos', 'Alimentos', 'Vestuário', 'Limpeza', 'Outros'];
+            const categoryData = categories.map(cat => {
+                return products
+                    .filter(p => String(p.category) === cat)
+                    .reduce((acc, curr) => acc + (parseInt(curr.qty) || 0), 0);
+            });
+
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        data: categoryData,
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#64748b'],
+                        borderWidth: 2,
+                        borderColor: '#1e293b'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#94a3b8',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function openScannerModal() {
+            openModal('scanner-modal');
+            document.getElementById('scanner-status').textContent = 'Iniciando câmera...';
+            
+            const laser = document.getElementById('laser');
+            laser.className = "laser-line absolute w-3/4 h-[3px] bg-red-500 shadow-[0_0_8px_#ef4444] rounded pointer-events-none";
+
+            html5QrCode = new Html5Qrcode("interactive-reader", {
+                formatsToSupport: [
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.EAN_8,
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.UPC_A,
+                    Html5QrcodeSupportedFormats.UPC_E,
+                    Html5QrcodeSupportedFormats.QR_CODE
+                ]
+            });
+
+            const qrBoxFunction = function(viewfinderWidth, viewfinderHeight) {
+                let minEdgePercentage = 0.75;
+                let width = Math.floor(viewfinderWidth * minEdgePercentage);
+                let height = Math.floor(width * 0.4);
+                return {
+                    width: width,
+                    height: height
+                };
+            }
+
+            const config = { 
+                fps: 20, 
+                qrbox: qrBoxFunction,
+                aspectRatio: 1.0
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                config, 
+                onScanSuccess, 
+                onScanFailure
+            ).then(() => {
+                document.getElementById('scanner-status').textContent = 'Scanner ativo. Aponte para o código.';
+            }).catch(err => {
+                console.error(err);
+                document.getElementById('scanner-status').innerHTML = `<span class="text-rose-500">Falha ao acessar câmera. Verifique permissões.</span>`;
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            const laser = document.getElementById('laser');
+            laser.className = "laser-line absolute w-3/4 h-[3px] bg-yellow-400 shadow-[0_0_12px_#facc15] rounded pointer-events-none";
+            
+            document.getElementById('scanner-status').innerHTML = `<span class="text-yellow-400 font-bold">Código Identificado!</span>`;
+
+            setTimeout(() => {
+                closeScannerModal();
+                const product = products.find(p => String(p.id) === String(decodedText));
+                if (product) {
+                    viewProductDetails(product.id);
+                } else {
+                    if (confirm(`Código escaneado: "${decodedText}". Produto não cadastrado! Deseja preencher este código no formulário de cadastro?`)) {
+                        resetForm();
+                        document.getElementById('prod-barcode').value = decodedText;
+                        document.getElementById('prod-name').focus();
+                    }
+                }
+            }, 250);
+        }
+
+        function onScanFailure(error) {}
+
+        function closeScannerModal() {
+            closeModal('scanner-modal');
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                }).catch(err => console.error("Erro ao fechar câmera:", err));
+            }
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.querySelector('div').classList.remove('scale-95');
+            modal.querySelector('div').classList.add('scale-100');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modal.querySelector('div').classList.add('scale-95');
+            modal.querySelector('div').classList.remove('scale-100');
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('products', JSON.stringify(products));
+        }
+    </script>
+</body>
+</html>
